@@ -15,6 +15,7 @@ Every script is idempotent, so re-running `setup.sh` is safe.
 | `setup_alias.sh` | Symlinks `~/.config/alias` to the `alias` file in this repo |
 | `setup_tmux.sh` | `~/.tmux.conf` |
 | `setup_claude.sh` | Symlinks the Claude Code mods in `claude/mods/` and `keybindings.json`, and enables the mods in `~/.claude/settings.json` |
+| `setup_opencode.sh` | Installs OpenCode 2 if needed, applies the global settings in `opencode/`, and adds oMLX on macOS only |
 | `setup_git_worktrees.sh` | Bare-clone helper and git defaults |
 | `setup_docker.sh` | OrbStack (macOS) or Docker Engine (Linux) |
 | `setup_git_signing.sh` | 1Password SSH commit signing (macOS only) |
@@ -103,6 +104,25 @@ Same as Ubuntu, with these differences:
 2. Steps 2 to 4 are identical to Ubuntu.
 
 ## After setup
+
+### OpenCode
+
+To set up only OpenCode, run `./setup_opencode.sh` (requires `jq`). Open a new
+terminal if the installer just added OpenCode to your PATH. Run `/connect` in
+OpenCode to sign in to OpenAI and `/mcps` to authorize any MCP servers that need it.
+The AWS and Plaud integrations also need `uvx` and `npx`, respectively.
+
+Setup writes to `${XDG_CONFIG_HOME:-$HOME/.config}/opencode`. It backs up any
+replaced configuration to a private `.backup.*` directory there, and preserves
+unrelated CLI preferences. Service settings, credentials, and sessions stay local.
+If you use Herdr, run `herdr integration install opencode` to restore its plugins.
+
+On macOS, start oMLX on `127.0.0.1:8000` and load `Qwen3.8-27B-oQ8e-mtp` to use
+it from `/models`. If oMLX requires an API key, put it in `omlx-api-key` in your
+local OpenCode config directory and set the file's permissions to `600`. Don't
+put the key in this repo. Linux does not get the oMLX provider.
+
+### Checks
 
 `check.sh` runs at the end of `setup.sh` and reports anything missing. To re-run it on its own:
 

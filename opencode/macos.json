@@ -1,0 +1,25 @@
+{
+  "providers": {
+    "omlx": {
+      "name": "oMLX",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8000/v1",
+        "apiKey": "{file:omlx-api-key}"
+      },
+      "models": {
+        "Qwen3.8-27B-oQ8e-mtp": {
+          "name": "Qwen3.8-27B-oQ8e-mtp",
+          "capabilities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 32768
+          }
+        }
+      }
+    }
+  }
+}

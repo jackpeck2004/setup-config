@@ -114,6 +114,23 @@ for mod in "$REPO_DIR"/claude/mods/*/; do
     fi
 done
 
+echo "== OpenCode =="
+check_cmd opencode
+OPENCODE_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+if [ -s "$OPENCODE_CONFIG_DIR/cli.json" ]; then
+    pass "OpenCode CLI settings present"
+else
+    fail "OpenCode CLI settings missing"
+fi
+if jq -e --arg os "$OS" '
+    (.mcp.servers | type == "object") and
+    (((.providers // {}) | has("omlx")) == ($os == "Darwin"))
+' "$OPENCODE_CONFIG_DIR/opencode.json" &>/dev/null; then
+    pass "OpenCode config present with the expected platform settings"
+else
+    fail "OpenCode config missing or oMLX does not match this platform"
+fi
+
 if command -v codegraph &>/dev/null; then
     pass "codegraph installed"
 else

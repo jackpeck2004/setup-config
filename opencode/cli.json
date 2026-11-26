@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  "tabs": {
+    "layout": "horizontal"
+  },
+  "debug": {
+    "devtools": true
+  },
+  "prompt": {
+    "image_preview": true
+  }
+}

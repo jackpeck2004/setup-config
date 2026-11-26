@@ -73,6 +73,7 @@ fi
 ./setup_alias.sh
 ./setup_tmux.sh
 ./setup_claude.sh
+./setup_opencode.sh
 ./setup_git_worktrees.sh
 ./setup_docker.sh
 ./setup_git_signing.sh
