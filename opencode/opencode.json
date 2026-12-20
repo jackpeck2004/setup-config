@@ -1,32 +1,72 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "share": "disabled",
-  "model": "openai/gpt-6.2-sol",
+  "disableed_providers": [
+    "opencode",
+    "exa"
+  ],
   "mcp": {
+    "aws-mcp": {
+      "type": "local",
+      "command": [ "uvx",
+        "mcp-proxy-for-aws@latest",
+        "https://aws-mcp.us-east-1.api.aws/mcp",
+        "--metadata",
+        "INSTALL_SOURCE=aws-cli"
+      ]
+    },
+    "posthog": {
+      "type": "remote",
+      "url": "https://mcp.posthog.com/mcp"
+    },
+    "supabase": {
+      "type": "remote",
+      "url": "https://mcp.supabase.com/mcp?features=docs%2Caccount%2Cdatabase%2Cdebugging%2Cdevelopment%2Cfunctions%2Cbranching%2Cfeedback%2Cnotebooks",
+    },
     "servers": {
-      "aws-mcp": {
-        "type": "local",
-        "command": [
-          "uvx",
-          "mcp-proxy-for-aws@latest",
-          "https://aws-mcp.us-east-1.api.aws/mcp",
-          "--metadata",
-          "INSTALL_SOURCE=aws-cli"
-        ]
-      },
-      "posthog": {
-        "type": "remote",
-        "url": "https://mcp.posthog.com/mcp"
-      },
-      "supabase": {
-        "type": "remote",
-        "url": "https://mcp.supabase.com/mcp?features=docs%2Caccount%2Cdatabase%2Cdebugging%2Cdevelopment%2Cfunctions%2Cbranching%2Cfeedback%2Cnotebooks"
-      },
       "plaud": {
         "type": "local",
-        "cwd": "~",
-        "command": ["npx", "-y", "@plaud-ai/mcp@latest"]
+        "cwd": "/Users/g.pasin",
+        "command": [
+          "npx",
+          "-y",
+          "@plaud-ai/mcp@latest"
+        ]
+      },
+      "cloudflare": {
+        "type": "remote",
+        "url": "https://mcp.cloudflare.com/mcp"
+      },
+      "rea": {
+        "type": "local",
+        "command": [
+          "/Users/g.pasin/.local/share/fnm/node-versions/v26.13.0/installation/bin/node",
+          "/Users/g.pasin/Library/Caches/pnpm/dlx/81a4324a88f65c584b199e5466b28dbe/mxn2wsha-7pa/node_modules/.pnpm/rea-agents@7.1.0/node_modules/rea-agents/scripts/rea.mjs",
+          "mcp"
+        ],
+        "disabled": false,
+        "environment": {
+          "HOPPER_LAUNCHER_PATH": "/Users/g.pasin/Applications/Hopper Disassembler.app/Contents/MacOS/hopper"
+        }
       }
     }
-  }
+  },
+  "provider": {
+    "ollama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama",
+      "options": {
+        "baseURL": "https://localhost:11434/v1"
+      },
+      "models": {
+        "inkling-2-mini": {
+          "name": "inkling-2-mini:26b-a5b-nvfp4"
+        }
+      }
+    }
+  },
+  "model": "openai/gpt-6.2-sol",
+  "plugins": [
+    "opencode-bastion"
+  ]
 }
