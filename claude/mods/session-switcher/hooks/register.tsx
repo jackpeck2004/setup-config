@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { SessionRow, SubagentRow } from '../types'
+import type { AgentRow, SessionRow, SubagentRow } from '../types'
 
 const PANE = 'sessions'
 const POLL_MS = 2000
@@ -14,6 +14,9 @@ const sessions = atom({ plugin: 'session-switcher', key: 'sessions' } as const, 
   shape: 'sessions-1',
 })
 const expanded = atom({ plugin: 'session-switcher', key: 'expanded' } as const, [])
+const agents = atom({ plugin: 'session-switcher', key: 'agents' } as const, [], {
+  shape: 'agents-1',
+})
 
 type Registry = {
   pid: number
@@ -108,20 +111,22 @@ async function otherSubagents($: EngineInterface, dir: string, row: Registry, no
   return found.filter((row): row is SubagentRow => !!row)
 }
 
-async function ownSubagents($: EngineInterface): Promise<SubagentRow[]> {
-  const agents = await $.agent.list().catch(() => [])
+async function ownAgents($: EngineInterface): Promise<AgentRow[]> {
+  const listed = await $.agent.list().catch(() => [])
 
-  return agents
+  return listed
     .filter(agent => !DONE.includes(agent.status))
     .map(agent => ({
       id: agent.id,
       description: agent.description,
       type: agent.type,
       status: agent.status,
+      name: agent.name,
+      model: agent.model,
     }))
 }
 
-async function snapshot($: EngineInterface): Promise<SessionRow[]> {
+async function snapshot($: EngineInterface, own: SubagentRow[]): Promise<SessionRow[]> {
   const dir = await configDir($)
   const registry = await readRegistry($, dir)
   const [ttys, panes, selfId, now] = await Promise.all([
@@ -145,7 +150,7 @@ async function snapshot($: EngineInterface): Promise<SessionRow[]> {
         isSelf,
         isHeadless: tty === '??',
         tmuxTarget: panes.get(`/dev/${tty}`),
-        subagents: isSelf ? await ownSubagents($) : await otherSubagents($, dir, row, now),
+        subagents: isSelf ? own : await otherSubagents($, dir, row, now),
       }
     }),
   )
@@ -182,49 +187,90 @@ async function switchTo($: EngineInterface, row: SessionRow) {
 // Skips the write (and so the redraw) when nothing changed since the last poll
 let lastJson = ''
 
-async function refresh($: EngineInterface) {
-  const rows = await snapshot($)
-  const json = JSON.stringify(rows)
+async function refresh($: EngineInterface, showSessions: boolean) {
+  const own = await ownAgents($)
+  // Off, the session scan (registry files, ps, tmux) is skipped altogether.
+  const rows = showSessions ? await snapshot($, own) : []
+  const json = JSON.stringify([own, rows])
   if (json === lastJson) return
   lastJson = json
+  await update($, agents, () => own)
   await update($, sessions, () => rows)
 }
 
-export const register: Register = on => {
+// 'us.anthropic.claude-haiku-4-5-20251001' -> 'haiku-4-5'
+const shortModel = (model: string) => model.replace(/^.*claude-/, '').replace(/-\d{8}(?=\D|$)/, '')
+
+const statusColor = (status: string) =>
+  status === 'running' ? 'green' : status === 'waiting' ? 'yellow' : undefined
+
+export const register: Register = (on, options) => {
+  const showSessions = options.showSessions === true
+  const title = showSessions ? 'Sessions' : 'Agents'
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     await $.command.register({
       name: 'sessions',
-      description: 'Show every running Claude Code session in a sidebar',
+      description: showSessions
+        ? "Show running Claude Code sessions and this session's agents in a sidebar"
+        : "Show this session's running agents in a sidebar",
     })
-    await refresh($)
-    $.clock.every(POLL_MS, () => void refresh($).catch(() => undefined))
-    void $.ui.open({ id: PANE, title: 'Sessions', columns: 36 })
+    await refresh($, showSessions)
+    $.clock.every(POLL_MS, () => void refresh($, showSessions).catch(() => undefined))
+    void $.ui.open({ id: PANE, title, columns: 36 })
 
     return started
   })
 
   on('command.run', { command: 'sessions' }, async $ => {
-    await refresh($)
+    await refresh($, showSessions)
     // Takes the keys, so a row's number switches to it at once.
-    await $.ui.open({ id: PANE, title: 'Sessions', columns: 36, focus: true })
+    await $.ui.open({ id: PANE, title, columns: 36, focus: true })
 
-    return { text: 'Sessions sidebar opened.' }
+    return { text: `${title} sidebar opened.` }
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
-    const rows = await read($, sessions)
+    const rows = showSessions ? await read($, sessions) : []
+    const running = await read($, agents)
     const open = await read($, expanded)
     const viewing = e.props.view.agentId
     const toggle = (id: string) =>
       void update($, expanded, ids => (ids.includes(id) ? ids.filter(one => one !== id) : [...ids, id]))
 
-    if (rows.length === 0) return <Text dimColor>No running sessions found.</Text>
+    const agentList = (
+      <Box flexDirection="column">
+        {running.length === 0 && <Text dimColor>No agents running.</Text>}
+        {running.map(agent => (
+          <Box key={agent.id} flexDirection="column">
+            <Button
+              key={`agent:${agent.id}`}
+              plain
+              // A second press goes back to the main conversation.
+              onPress={() => void $.ui.view(viewing === agent.id ? {} : { agentId: agent.id })}
+            >
+              <Text color={statusColor(agent.status)}>{agent.status === 'running' ? '●' : '○'}</Text>{' '}
+              {viewing === agent.id ? <Text bold>{agent.description}</Text> : agent.description}
+            </Button>
+            <Box paddingLeft={2}>
+              <Text dimColor wrap="truncate-end">
+                {[agent.status, agent.model && shortModel(agent.model), agent.name ?? agent.type]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            </Box>
+          </Box>
+        ))}
+      </Box>
+    )
+
+    if (!showSessions) return agentList
 
     return (
       <Box flexDirection="column">
+        {rows.length === 0 && <Text dimColor>No running sessions found.</Text>}
         {rows.map((row, index) => {
           const isOpen = open.includes(row.sessionId)
           const project = basename(row.cwd)
@@ -288,6 +334,10 @@ export const register: Register = on => {
             </Box>
           )
         })}
+        <Box flexDirection="column" marginTop={1}>
+          <Text bold>Agents</Text>
+          {agentList}
+        </Box>
       </Box>
     )
   })

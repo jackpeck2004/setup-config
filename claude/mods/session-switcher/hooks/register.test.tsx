@@ -26,7 +26,7 @@ const REGISTRY: Record<string, object> = {
 }
 const OTHER_SUBAGENTS = `/h/.claude/projects/-w-monorepo/${OTHER}/subagents`
 
-test('lists live sessions, drills into subagents and switches', async ($, on) => {
+test('lists live sessions, drills into subagents and switches', { options: { showSessions: true } }, async ($, on) => {
   const ran: string[][] = []
   const viewed: object[] = []
   const toasts: string[] = []
@@ -90,6 +90,11 @@ test('lists live sessions, drills into subagents and switches', async ($, on) =>
   expect(await ui.find({ type: 'Text', text: /gone/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /^monorepo$/ })).toBeDefined()
 
+  // This session's agents stand below the sessions.
+  const buttons = (await ui.findAll({ type: 'Button' })).map(button => button.key)
+  expect(buttons.indexOf('agent:a1')).toBeGreaterThan(buttons.indexOf(`s:${HEADLESS}`))
+  expect(buttons).toContain(`s:${HEADLESS}`)
+
   // Drilling into this session lists its running agents, and a press views one.
   await ui.press({ key: `x:${SELF}` })
   expect(await ui.find({ key: 'a:a2' })).toBeUndefined()
@@ -110,5 +115,63 @@ test('lists live sessions, drills into subagents and switches', async ($, on) =>
   ])
   await ui.press({ key: `s:${HEADLESS}` })
   expect(toasts.at(-1)).toMatch(/headless/)
+  await ui.unmount()
+})
+
+test('with sessions off, shows only the running agents and scans nothing', async ($, on) => {
+  const opened: string[] = []
+  const viewed: object[] = []
+  const scans: string[] = []
+  const agent = {
+    kind: 'local_agent',
+    taskStatus: 'running',
+    label: '',
+    startTime: 0,
+    cwd: '/w',
+    tokenCount: 0,
+  } as const
+
+  on('env.get', () => ({ value: '/h' }))
+  on('session.id', () => ({ value: SELF }))
+  on('clock.now', () => ({ value: 1_000_000 }))
+  on('clock.every', () => ({ value: undefined }))
+  on('command.register', () => ({ value: { command: 'sessions' } }))
+  on('ui.open', (_, e) => {
+    opened.push(String(e.title))
+    return { value: { isPlaced: true } }
+  })
+  on('ui.view', (_, e) => {
+    viewed.push(e)
+    return { value: {} }
+  })
+  on('fs.list', (_, e) => {
+    scans.push(e.path)
+    return { value: [] }
+  })
+  on('process.run', (_, e) => {
+    scans.push(e.argv.join(' '))
+    return { deny: 'not expected' }
+  })
+  on('agent.list', () => ({
+    value: [
+      { ...agent, id: 'a1', description: 'Explore schema', type: 'Explore', status: 'running', model: 'claude-haiku-4-5-20251001' },
+      { ...agent, id: 'a2', description: 'Fix tests', type: 'general-purpose', name: 'fixer', status: 'waiting', model: 'claude-opus-5-6' },
+      { ...agent, id: 'a3', description: 'Old one', type: 'Explore', status: 'completed' },
+    ] as never,
+  }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+
+  await $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+
+  expect(opened).toEqual(['Agents'])
+  expect(scans).toEqual([])
+  expect(await ui.find({ type: 'Text', text: /running · haiku-4-5 · Explore/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /waiting · opus-5-6 · fixer/ })).toBeDefined()
+  expect(await ui.find({ key: 'agent:a3' })).toBeUndefined()
+  expect(await ui.find({ key: `s:${SELF}` })).toBeUndefined()
+
+  await ui.press({ key: 'agent:a1' })
+  expect(viewed).toEqual([{ agentId: 'a1' }])
   await ui.unmount()
 })

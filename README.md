@@ -122,6 +122,12 @@ it from `/models`. If oMLX requires an API key, put it in `omlx-api-key` in your
 local OpenCode config directory and set the file's permissions to `600`. Don't
 put the key in this repo. Linux does not get the oMLX provider.
 
+### Claude Code sidebar
+
+The `session-switcher` mod lists the agents running in the current session, with
+their status and model. To also list every running session above them, turn on
+**Show sessions** in `/config` (off by default). `ctrl+x s` or `/sessions` opens it.
+
 ### Checks
 
 `check.sh` runs at the end of `setup.sh` and reports anything missing. To re-run it on its own:
