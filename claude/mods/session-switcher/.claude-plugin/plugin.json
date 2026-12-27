@@ -1,6 +1,14 @@
 {
   "name": "session-switcher",
-  "version": "0.1.0",
-  "description": "Sidebar of every running Claude Code session across projects; switch via tmux and drill into subagents",
-  "types": "./types/index.d.ts"
+  "version": "0.2.0",
+  "description": "Sidebar of this session's running agents and, optionally, every running Claude Code session across projects",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "showSessions": {
+      "type": "boolean",
+      "title": "Show sessions",
+      "description": "List every running Claude Code session above the agents",
+      "default": false
+    }
+  }
 }

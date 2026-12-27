@@ -1,0 +1,5 @@
+{
+  "name": "herdr-tab-title",
+  "version": "0.1.0",
+  "description": "Names the herdr tab after what the session is working on, in one or two words"
+}

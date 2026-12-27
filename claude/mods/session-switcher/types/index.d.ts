@@ -5,6 +5,12 @@ export type SubagentRow = {
   status: string
 }
 
+// An agent of this session
+export type AgentRow = SubagentRow & {
+  name?: string
+  model?: string
+}
+
 export type SessionRow = {
   sessionId: string
   pid: number
@@ -23,6 +29,7 @@ declare module 'claude-code' {
     'session-switcher': {
       sessions: Shaped<SessionRow[]>
       expanded: string[]
+      agents: Shaped<AgentRow[]>
     }
   }
 }
