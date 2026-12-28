@@ -117,18 +117,56 @@ done
 echo "== OpenCode =="
 check_cmd opencode
 OPENCODE_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
-if [ -s "$OPENCODE_CONFIG_DIR/cli.json" ]; then
-    pass "OpenCode CLI settings present"
+for name in opencode.json cli.json AGENTS.md mistral-vibe; do
+    if [ "$(readlink "$OPENCODE_CONFIG_DIR/$name" 2>/dev/null)" = "$REPO_DIR/opencode/$name" ]; then
+        pass "OpenCode $name linked to the repo"
+    else
+        fail "OpenCode $name not linked to the repo"
+    fi
+done
+if [ -d "$REPO_DIR/opencode/mistral-vibe/node_modules/zod" ]; then
+    pass "OpenCode Mistral Vibe plugin dependencies installed"
 else
-    fail "OpenCode CLI settings missing"
+    fail "OpenCode Mistral Vibe plugin dependencies missing (run setup_opencode.sh)"
 fi
-if jq -e --arg os "$OS" '
-    (.mcp.servers | type == "object") and
-    (((.providers // {}) | has("omlx")) == ($os == "Darwin"))
-' "$OPENCODE_CONFIG_DIR/opencode.json" &>/dev/null; then
+if [ "$OS" = "Darwin" ]; then
+    if [ "$(readlink "$OPENCODE_CONFIG_DIR/opencode.jsonc" 2>/dev/null)" = "$REPO_DIR/opencode/macos.json" ]; then
+        pass "OpenCode macOS overlay linked to the repo"
+    else
+        fail "OpenCode macOS overlay (opencode.jsonc) not linked to the repo"
+    fi
+    # OpenCode merges opencode.json with opencode.jsonc, jsonc winning.
+    OPENCODE_CONFIG_FILES=("$OPENCODE_CONFIG_DIR/opencode.json" "$OPENCODE_CONFIG_DIR/opencode.jsonc")
+else
+    OPENCODE_CONFIG_FILES=("$OPENCODE_CONFIG_DIR/opencode.json")
+fi
+if jq -s -e --arg os "$OS" '
+    (.[0] * (.[1] // {})) as $c |
+    ($c.mcp.servers | type == "object") and
+    (((($c.providers // {}) | has("omlx")) == ($os == "Darwin")))
+' "${OPENCODE_CONFIG_FILES[@]}" &>/dev/null; then
     pass "OpenCode config present with the expected platform settings"
 else
     fail "OpenCode config missing or oMLX does not match this platform"
+fi
+
+echo "== Herdr =="
+check_cmd herdr
+HERDR_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/herdr"
+if [ "$(readlink "$HERDR_CONFIG_DIR/config.toml" 2>/dev/null)" = "$REPO_DIR/herdr/config.toml" ]; then
+    pass "Herdr config.toml linked to the repo"
+else
+    fail "Herdr config.toml not linked to the repo"
+fi
+if grep -q "herdr-mistral-vibe" "$HERDR_CONFIG_DIR/plugins.json" 2>/dev/null; then
+    pass "Herdr mistral-vibe plugin installed"
+else
+    fail "Herdr mistral-vibe plugin missing"
+fi
+if grep -q "BEGIN HERDR-MISTRAL-VIBE" "$HOME/.vibe/hooks.toml" 2>/dev/null; then
+    pass "Mistral Vibe herdr hooks installed"
+else
+    fail "Mistral Vibe herdr hooks missing from ~/.vibe/hooks.toml"
 fi
 
 if command -v codegraph &>/dev/null; then

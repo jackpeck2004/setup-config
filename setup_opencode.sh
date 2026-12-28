@@ -4,11 +4,6 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
 
-if ! command -v jq &>/dev/null; then
-    echo "Install jq before running setup_opencode.sh." >&2
-    exit 1
-fi
-
 # Keep existing V2 installations, including the official installer's binary
 # before a new shell has picked up its PATH change.
 if [[ "$(opencode --version 2>/dev/null || true)" != "opencode v2."* &&
@@ -18,23 +13,6 @@ fi
 
 umask 077
 mkdir -p "$CONFIG_DIR"
-scratch="$(mktemp -d "$CONFIG_DIR/.setup.XXXXXX")"
-trap 'rm -f "$scratch/opencode.json" "$scratch/cli.json"; rmdir "$scratch"' EXIT
-
-if [ "$(uname -s)" = Darwin ]; then
-    jq -s '.[0] * .[1]' "$REPO_DIR/opencode/opencode.json" "$REPO_DIR/opencode/macos.json" > "$scratch/opencode.json"
-else
-    cp "$REPO_DIR/opencode/opencode.json" "$scratch/opencode.json"
-fi
-
-# CLI settings are user-writable. Keep unrelated preferences and plugin entries
-# (including those added by Herdr) while applying the repo's preferences.
-if [ -f "$CONFIG_DIR/cli.json" ]; then
-    jq -es 'select(length == 2 and (.[0] | type == "object")) | .[0] * .[1]' \
-        "$CONFIG_DIR/cli.json" "$REPO_DIR/opencode/cli.json" > "$scratch/cli.json"
-else
-    cp "$REPO_DIR/opencode/cli.json" "$scratch/cli.json"
-fi
 
 backup_dir=""
 backup() {
@@ -48,14 +26,45 @@ backup() {
     fi
 }
 
-# Both extensions are loaded by OpenCode; keep the installer-managed file only.
-backup "$CONFIG_DIR/opencode.jsonc"
-for file in opencode.json cli.json; do
-    if [ ! -L "$CONFIG_DIR/$file" ] && cmp -s "$scratch/$file" "$CONFIG_DIR/$file"; then
-        continue
+# Symlink $1 (a name inside CONFIG_DIR) to the repo file $2, so pulling this
+# repo updates the local OpenCode config on every machine with no re-run.
+# Anything already at the target is backed up first. Machine-local files
+# (service.json, tui.jsonc, Herdr's plugins, the omlx-api-key file) are
+# deliberately not linked.
+link() {
+    local name="$1" source="$2"
+    local target="$CONFIG_DIR/$name"
+    if [ -L "$target" ] && [ "$(readlink "$target")" = "$source" ]; then
+        echo "$name already linked, skipping"
+        return
     fi
-    backup "$CONFIG_DIR/$file"
-    mv "$scratch/$file" "$CONFIG_DIR/$file"
-done
+    backup "$target"
+    ln -s "$source" "$target"
+    echo "Linked $target -> $source"
+}
 
-echo "OpenCode config installed in $CONFIG_DIR"
+link opencode.json "$REPO_DIR/opencode/opencode.json"
+link cli.json "$REPO_DIR/opencode/cli.json"
+link AGENTS.md "$REPO_DIR/opencode/AGENTS.md"
+
+# Patched copy of the Mistral Vibe plugin, loaded as "./mistral-vibe" (OpenCode
+# resolves that against CONFIG_DIR). Its one dependency is not in the repo.
+link mistral-vibe "$REPO_DIR/opencode/mistral-vibe"
+if command -v npm &>/dev/null; then
+    (cd "$REPO_DIR/opencode/mistral-vibe" && npm ci --ignore-scripts --no-audit --no-fund)
+else
+    echo "npm not found: install Node.js and re-run to enable the Mistral Vibe plugin." >&2
+fi
+
+if [ "$(uname -s)" = Darwin ]; then
+    # OpenCode loads both opencode.json and opencode.jsonc and merges them
+    # (jsonc wins on conflicts), so the macOS overlay is linked as jsonc
+    # instead of being merged into opencode.json.
+    link opencode.jsonc "$REPO_DIR/opencode/macos.json"
+else
+    # Both extensions are loaded by OpenCode; keep the installer-managed
+    # file only.
+    backup "$CONFIG_DIR/opencode.jsonc"
+fi
+
+echo "OpenCode config linked from $REPO_DIR/opencode into $CONFIG_DIR"

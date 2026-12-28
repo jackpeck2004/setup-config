@@ -15,7 +15,8 @@ Every script is idempotent, so re-running `setup.sh` is safe.
 | `setup_alias.sh` | Symlinks `~/.config/alias` to the `alias` file in this repo |
 | `setup_tmux.sh` | `~/.tmux.conf` |
 | `setup_claude.sh` | Symlinks the Claude Code mods in `claude/mods/` and `keybindings.json`, and enables the mods in `~/.claude/settings.json` |
-| `setup_opencode.sh` | Installs OpenCode 2 if needed, applies the global settings in `opencode/`, and adds oMLX on macOS only |
+| `setup_opencode.sh` | Installs OpenCode 2 if needed and symlinks the global settings in `opencode/` into the local config directory, adding the oMLX overlay on macOS only |
+| `setup_herdr.sh` | Installs Herdr if needed (Homebrew on macOS, the official installer on Linux), symlinks `herdr/config.toml`, and installs the `herdr-mistral-vibe` plugin with its Mistral Vibe hooks |
 | `setup_git_worktrees.sh` | Bare-clone helper and git defaults |
 | `setup_docker.sh` | OrbStack (macOS) or Docker Engine (Linux) |
 | `setup_git_signing.sh` | 1Password SSH commit signing (macOS only) |
@@ -107,20 +108,56 @@ Same as Ubuntu, with these differences:
 
 ### OpenCode
 
-To set up only OpenCode, run `./setup_opencode.sh` (requires `jq`). Open a new
+To set up only OpenCode, run `./setup_opencode.sh`. Open a new
 terminal if the installer just added OpenCode to your PATH. Run `/connect` in
 OpenCode to sign in to OpenAI and `/mcps` to authorize any MCP servers that need it.
 The AWS and Plaud integrations also need `uvx` and `npx`, respectively.
 
-Setup writes to `${XDG_CONFIG_HOME:-$HOME/.config}/opencode`. It backs up any
-replaced configuration to a private `.backup.*` directory there, and preserves
-unrelated CLI preferences. Service settings, credentials, and sessions stay local.
-If you use Herdr, run `herdr integration install opencode` to restore its plugins.
+Setup symlinks `opencode.json`, `cli.json` and `AGENTS.md` from this repo into
+`${XDG_CONFIG_HOME:-$HOME/.config}/opencode`, so pulling this repo updates the
+local OpenCode config on every machine with no re-run. On macOS the oMLX overlay
+in `opencode/macos.json` is symlinked as `opencode.jsonc`; OpenCode merges the
+two files itself, with the `.jsonc` values winning. Anything replaced is backed
+up to a private `.backup.*` directory in the config directory.
+
+Machine-local files are deliberately not linked: `service.json` (credentials),
+`tui.jsonc`, the `omlx-api-key` file, and Herdr's plugins stay local. Note that
+`cli.json` is now repo-owned, so tools that write CLI preferences (including
+`herdr integration install opencode` and OpenCode's own `/config`) write through
+the symlink into this repo — review those changes before committing. If you use
+Herdr, run `herdr integration install opencode` to restore its plugins.
+
+`opencode/mistral-vibe` is a patched copy of
+[opencode-mistral-vibe](https://github.com/itsSivvis/opencode-mistral-vibe) 0.1.7
+(commit `c4435c6`, MIT), linked into the config directory and loaded as
+`./mistral-vibe`. Upstream only accepts Vibe 3.1.x; this copy adds Vibe 3.2.x and
+its OIDC sign-in, and fixes the undefined `nameCounts` crash. Setup installs its
+`zod` dependency with `npm`. Run `vibe --setup`, then `/connect` → Mistral Vibe.
+The plugin uses Vibe's internal Python API, so a new Vibe minor version can break
+it again. Its author reports that since 1 December 2026 Mistral counts this usage
+against the API allowance, not the Vibe allowance.
 
 On macOS, start oMLX on `127.0.0.1:8000` and load `Qwen3.8-27B-oQ8e-mtp` to use
 it from `/models`. If oMLX requires an API key, put it in `omlx-api-key` in your
 local OpenCode config directory and set the file's permissions to `600`. Don't
 put the key in this repo. Linux does not get the oMLX provider.
+
+### Herdr
+
+To set up only Herdr, run `./setup_herdr.sh`. It installs Herdr if missing
+(Homebrew on macOS; the official installer on Linux, which puts the binary in
+`~/.local/bin`), symlinks `herdr/config.toml` from this repo into
+`~/.config/herdr`, and installs the `herdr-mistral-vibe` plugin from
+<https://github.com/meuble/Herdr-mistral-vibe> (latest default branch; update an
+existing install with `herdr plugin update`). The plugin's install action adds a
+managed hook block to `~/.vibe/hooks.toml` so Mistral Vibe sessions report their
+state to Herdr panes; it is idempotent, preserves your other hooks, and needs
+`python3`.
+
+As with OpenCode, anything that writes `config.toml` writes through the symlink
+into this repo — review such changes before committing. Logs, sockets, session
+state and plugin files under `~/.config/herdr/` stay local. Run `herdr` once to
+start the server and finish first-run setup.
 
 ### Claude Code sidebar
 

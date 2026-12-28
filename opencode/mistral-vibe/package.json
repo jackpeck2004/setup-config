@@ -1,0 +1,29 @@
+{
+  "name": "opencode-mistral-vibe",
+  "version": "0.1.7-vibe3.2",
+  "license": "MIT",
+  "author": "itsSivvis",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itsSivvis/opencode-mistral-vibe.git"
+  },
+  "homepage": "https://github.com/itsSivvis/opencode-mistral-vibe#readme",
+  "bugs": "https://github.com/itsSivvis/opencode-mistral-vibe/issues",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "mistral",
+    "vibe",
+    "coding-agent"
+  ],
+  "description": "Mistral Vibe model integration for OpenCode V2",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./server": "./index.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "private": true
+}
