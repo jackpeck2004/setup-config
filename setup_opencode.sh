@@ -47,6 +47,10 @@ link opencode.json "$REPO_DIR/opencode/opencode.json"
 link cli.json "$REPO_DIR/opencode/cli.json"
 link AGENTS.md "$REPO_DIR/opencode/AGENTS.md"
 
+# OpenCode discovers TUI plugins in this directory alongside local integrations.
+mkdir -p "$CONFIG_DIR/plugins"
+link plugins/agents-sidebar "$REPO_DIR/opencode/agents-sidebar"
+
 # Patched copy of the Mistral Vibe plugin, loaded as "./mistral-vibe" (OpenCode
 # resolves that against CONFIG_DIR). Its one dependency is not in the repo.
 link mistral-vibe "$REPO_DIR/opencode/mistral-vibe"
